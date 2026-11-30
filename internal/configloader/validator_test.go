@@ -1252,6 +1252,41 @@ func TestValidatePreconditionAPICallForbidden(t *testing.T) {
 	})
 }
 
+func TestAdapterConfigValidator_HyperfleetBaseURL(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		baseURL string
+		invalid bool
+	}{
+		{name: "empty"},
+		{name: "http host and port", baseURL: "http://api.example.com:8000"},
+		{name: "https path prefix", baseURL: "https://api.example.com/prefix/api"},
+		{name: "trailing slash", baseURL: "https://api.example.com/prefix/api/"},
+		{name: "non-HTTP scheme", baseURL: "ftp://api.example.com", invalid: true},
+		{name: "relative URL", baseURL: "/api", invalid: true},
+		{name: "missing host", baseURL: "https:///api", invalid: true},
+		{name: "query", baseURL: "https://api.example.com?name=value", invalid: true},
+		{name: "fragment", baseURL: "https://api.example.com#fragment", invalid: true},
+		{name: "dot segment", baseURL: "https://api.example.com/prefix/../api", invalid: true},
+		{name: "duplicate separators", baseURL: "https://api.example.com/prefix//api", invalid: true},
+		{name: "encoded slash", baseURL: "https://api.example.com/prefix%2Fapi", invalid: true},
+		{name: "backslash", baseURL: `https://api.example.com/prefix\api`, invalid: true},
+		{name: "encoded backslash", baseURL: "https://api.example.com/prefix%5Capi", invalid: true},
+		{name: "nested escape", baseURL: "https://api.example.com/prefix%252Fapi", invalid: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &AdapterConfig{Adapter: AdapterInfo{Name: "test-adapter"}}
+			cfg.Clients.HyperfleetAPI.BaseURL = tt.baseURL
+			err := NewAdapterConfigValidator(cfg, "").ValidateStructure()
+			if tt.invalid {
+				require.ErrorContains(t, err, "clients.hyperfleet_api.base_url:")
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestAdapterConfigValidator_HyperfleetAuth(t *testing.T) {
 	baseAdapterConfig := func() *AdapterConfig {
 		return &AdapterConfig{

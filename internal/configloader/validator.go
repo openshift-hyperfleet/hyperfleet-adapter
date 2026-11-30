@@ -18,6 +18,7 @@ import (
 	"golang.org/x/net/http/httpguts"
 
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/internal/criteria"
+	"github.com/openshift-hyperfleet/hyperfleet-adapter/internal/hyperfleetapi"
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/internal/manifest"
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/pkg/desirestore"
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/pkg/utils"
@@ -57,6 +58,11 @@ func (v *AdapterConfigValidator) ValidateStructure() error {
 		return fmt.Errorf("%s", errs.First())
 	}
 
+	if baseURL := v.config.Clients.HyperfleetAPI.BaseURL; baseURL != "" {
+		if err := hyperfleetapi.ValidateBaseURL(baseURL); err != nil {
+			return fmt.Errorf("clients.hyperfleet_api.base_url: %w", err)
+		}
+	}
 	if err := v.validateHyperfleetAuth(); err != nil {
 		return err
 	}

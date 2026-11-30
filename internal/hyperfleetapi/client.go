@@ -11,8 +11,8 @@ import (
 	"math"
 	"math/big"
 	"net/http"
+	"net/url"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/internal/logctx"
@@ -37,8 +37,10 @@ const (
 type httpClient struct {
 	client      *http.Client
 	config      *ClientConfig
+	baseURL     *url.URL
 	tokenSource *fileTokenSource
 	authScheme  string
+	origin      apiOrigin
 }
 
 // ClientOption is a functional option for configuring the client
@@ -125,7 +127,7 @@ func WithAuth(auth *AuthConfig) ClientOption {
 //  1. WithBaseURL option (takes precedence)
 //  2. HYPERFLEET_API_BASE_URL env var (last-resort fallback)
 //
-// Returns an error if base URL is not configured via either method.
+// Returns an error if the base URL is missing or invalid.
 // This function owns the environment variable fallback logic; callers should
 // pass the configured value via WithBaseURL if available, otherwise NewClient
 // reads the env var as a last resort.
@@ -151,12 +153,19 @@ func NewClient(opts ...ClientOption) (Client, error) {
 			EnvBaseURL)
 	}
 
+	var err error
+	c.baseURL, c.origin, err = parseBaseURL(c.config.BaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid HyperFleet API base URL: %w", err)
+	}
+
 	// Create HTTP client if not provided
 	if c.client == nil {
 		c.client = &http.Client{
 			Timeout: c.config.Timeout,
 		}
 	}
+	c.installRedirectPolicy()
 
 	// Initialize the token source if auth is configured
 	if c.config.Auth != nil && c.config.Auth.TokenPath != "" {
@@ -193,6 +202,10 @@ func (c *httpClient) Do(ctx context.Context, req *Request) (*Response, error) {
 	if req == nil {
 		return nil, errors.New("request cannot be nil")
 	}
+	resolvedURL, err := c.resolveURL(req.URL)
+	if err != nil {
+		return nil, apierrors.NewAPIError(req.Method, req.URL, 0, "", nil, 0, 0, err)
+	}
 
 	// Determine retry configuration
 	retryAttempts := c.config.RetryAttempts
@@ -220,8 +233,12 @@ func (c *httpClient) Do(ctx context.Context, req *Request) (*Response, error) {
 				time.Since(startTime), fmt.Errorf("context canceled: %w", err))
 		}
 
-		resp, err := c.doRequest(ctx, req)
+		resp, err := c.doRequest(ctx, req, resolvedURL)
 		if err != nil {
+			if errors.Is(err, errRedirectOrigin) || errors.Is(err, errRedirectLimit) {
+				return nil, apierrors.NewAPIError(req.Method, req.URL, 0, "", nil, attempt,
+					time.Since(startTime), err)
+			}
 			lastErr = err
 			slog.WarnContext(ctx, "hyperfleet api request failed",
 				"attempt", attempt, "max_attempts", retryAttempts, "error", err)
@@ -274,29 +291,10 @@ func (c *httpClient) Do(ctx context.Context, req *Request) (*Response, error) {
 	return nil, apierrors.NewAPIError(req.Method, req.URL, 0, "", nil, retryAttempts, duration, lastErr)
 }
 
-// resolveURL resolves the request URL by prepending base URL if the URL is relative.
-// A URL is considered relative if it starts with "/" and doesn't have a scheme.
-func (c *httpClient) resolveURL(url string) string {
-	// If URL already has a scheme, use it as-is
-	if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
-		return url
-	}
-
-	// Prepend base URL for relative paths
-	baseURL := strings.TrimSuffix(c.config.BaseURL, "/")
-	if !strings.HasPrefix(url, "/") {
-		url = "/" + url
-	}
-	return baseURL + url
-}
-
 // doRequest performs a single HTTP request without retry logic
-func (c *httpClient) doRequest(ctx context.Context, req *Request) (*Response, error) {
-	// Resolve URL (prepend base URL if relative)
-	resolvedURL := c.resolveURL(req.URL)
-
+func (c *httpClient) doRequest(ctx context.Context, req *Request, resolvedURL string) (*Response, error) {
 	// Create child span for this HTTP request (new span_id, same trace_id as parent event)
-	// Use method-only span name to avoid high cardinality; URL is in attributes
+	// Use method-only span name to avoid high cardinality; URL is in attributes.
 	spanName := fmt.Sprintf("HTTP %s", req.Method)
 	ctx, span := otel.Tracer("http-client").Start(ctx, spanName)
 	span.SetAttributes(

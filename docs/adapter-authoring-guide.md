@@ -438,6 +438,8 @@ params:
 
 > **Security:** A token in a header is a credential. Make sure that request logs, proxies and service meshes do not record the `Authorization` header.
 
+Both `params` API calls and `post_actions` can use a relative API path or an absolute URL, such as one from `event.href`. An absolute URL must match the configured HyperFleet API scheme and host. The host is compared case-insensitively and includes any explicit port, so omitting a port does not match an explicitly specified default port. The absolute URL's path must be the configured base path or a descendant. The adapter rejects absolute URLs outside those bounds rather than rewriting them. Redirects may change the path but must stay on the same origin. Absolute URL paths containing a percent-escape after one URL decode are rejected, so double-encoded escapes such as `%2520` are not allowed in those paths.
+
 `conditionStatus()` returns `"Unknown"` when the object has no condition of that type. So compare with `!= "True"` when you mean "not true now". A missing condition then counts as "not true".
 
 ### Types, required and default
