@@ -858,8 +858,8 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 			expected: "/clusters/123",
 		},
 		{
-			name: "absolute URL matching baseURL extracts relative path",
-			url:  "http://localhost:8000/api/hyperfleet/v1/clusters/abc123",
+			name: "absolute URL matching baseURL preserves escaped path and query",
+			url:  "http://localhost:8000/api/hyperfleet/v1/clusters/abc%31%32%33?fields=status",
 			execCtx: &ExecutionContext{
 				Config: &configloader.Config{
 					Clients: configloader.ClientsConfig{
@@ -870,10 +870,10 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 					},
 				},
 			},
-			expected: "/api/hyperfleet/v1/clusters/abc123",
+			expected: "http://localhost:8000/api/hyperfleet/v1/clusters/abc%31%32%33?fields=status",
 		},
 		{
-			name: "absolute URL with baseURL containing path extracts relative path",
+			name: "absolute URL with baseURL containing path returns as-is",
 			url:  "http://localhost:8000/api/hyperfleet/v1/clusters/abc123",
 			execCtx: &ExecutionContext{
 				Config: &configloader.Config{
@@ -885,7 +885,7 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 					},
 				},
 			},
-			expected: "/clusters/abc123",
+			expected: "http://localhost:8000/api/hyperfleet/v1/clusters/abc123",
 		},
 		{
 			name: "absolute URL with trailing slash in baseURL",
@@ -900,7 +900,7 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 					},
 				},
 			},
-			expected: "/clusters/abc123",
+			expected: "http://localhost:8000/api/hyperfleet/v1/clusters/abc123",
 		},
 		{
 			name: "absolute URL with different host returns as-is",
@@ -963,6 +963,21 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 			expected: "/api/hyperfleet/v1/clusters/abc123",
 		},
 		{
+			name: "relative path with escaped api/ prefix is recognized",
+			url:  "a%70i/hyperfleet/v1/clusters/abc123",
+			execCtx: &ExecutionContext{
+				Config: &configloader.Config{
+					Clients: configloader.ClientsConfig{
+						HyperfleetAPI: configloader.HyperfleetAPIConfig{
+							BaseURL: "http://localhost:8000",
+							Version: "v1",
+						},
+					},
+				},
+			},
+			expected: "/api/hyperfleet/v1/clusters/abc123",
+		},
+		{
 			name: "simple relative path gets full API path added",
 			url:  "clusters/abc123",
 			execCtx: &ExecutionContext{
@@ -993,19 +1008,19 @@ func TestBuildHyperfleetAPICallURL(t *testing.T) {
 			expected: "/api/hyperfleet/v1/clusters/abc123",
 		},
 		{
-			name: "relative path with custom version",
-			url:  "clusters/abc123",
+			name: "relative path with custom version keeps legacy query and escape handling",
+			url:  "clusters/abc%31%32%33?fields=status",
 			execCtx: &ExecutionContext{
 				Config: &configloader.Config{
 					Clients: configloader.ClientsConfig{
 						HyperfleetAPI: configloader.HyperfleetAPIConfig{
 							BaseURL: "http://localhost:8000",
-							Version: "v2",
+							Version: "v1beta1",
 						},
 					},
 				},
 			},
-			expected: "/api/hyperfleet/v2/clusters/abc123",
+			expected: "/api/hyperfleet/v1beta1/clusters/abc123",
 		},
 		{
 			name: "relative path with empty version defaults to v1",

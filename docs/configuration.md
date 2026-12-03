@@ -182,8 +182,12 @@ Other version strings and non-string YAML values are also rejected.
 
 ### HyperFleet API client (`clients.hyperfleet_api`)
 
-- `base_url` (string): Base URL for HyperFleet API requests.
-- `version` (string): API version. Default: `v1`.
+- `base_url` (string): Absolute HTTP(S) URL with a host and no query or fragment.
+  Ambiguous paths (such as dot segments, duplicate slashes, encoded separators, backslashes,
+  or nested escapes) are rejected. A single trailing slash is allowed and ignored when joining
+  request paths. An empty value passes config validation, but API client startup requires a URL.
+- `version` (string): API version (for example, `v1beta1`).
+  If omitted or empty, the version defaults to `v1`.
 - `timeout` (duration string): HTTP client timeout. Default: `10s`.
 - `retry_attempts` (int): Retry attempts. Default: `3`.
 - `retry_backoff` (string): Backoff strategy (`exponential`, `linear`, `constant`). Default: `exponential`.
