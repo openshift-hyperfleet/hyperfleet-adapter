@@ -14,9 +14,42 @@ import (
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/internal/transportregistry"
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/pkg/constants"
 	"github.com/openshift-hyperfleet/hyperfleet-adapter/pkg/health"
+	"github.com/openshift-hyperfleet/hyperfleet-broker/broker"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMonitorSubscriptionErrors(t *testing.T) {
+	skipped := &broker.SubscriberError{Op: "receive", Err: fmt.Errorf("event skipped")}
+	tests := []struct {
+		stopped *broker.SubscriberError
+		name    string
+	}{
+		{
+			name:    "router stopped with a fatal error",
+			stopped: &broker.SubscriberError{Op: "router", Fatal: true, Err: fmt.Errorf("router stopped")},
+		},
+		{
+			name: "router stopped by an RPC deadline the broker reports as nonfatal",
+			stopped: &broker.SubscriberError{
+				Op: "router", Err: fmt.Errorf("cannot subscribe topic: %w", context.DeadlineExceeded),
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			errs := make(chan *broker.SubscriberError, 2)
+			errs <- skipped
+			errs <- tt.stopped
+			close(errs)
+
+			fatal := make(chan error, 1)
+			monitorSubscriptionErrors(t.Context(), errs, fatal)
+			require.Len(t, fatal, 1)
+			require.Same(t, tt.stopped, <-fatal)
+		})
+	}
+}
 
 func TestDryRunLogOptionsDefaults(t *testing.T) {
 	level, format := buildDryRunLogOptions()
