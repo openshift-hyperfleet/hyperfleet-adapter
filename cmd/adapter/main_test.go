@@ -26,6 +26,10 @@ func TestMonitorSubscriptionErrors(t *testing.T) {
 		name    string
 	}{
 		{
+			name:    "fatal connection error",
+			stopped: &broker.SubscriberError{Op: "connect", Fatal: true, Err: fmt.Errorf("connection failed")},
+		},
+		{
 			name:    "router stopped with a fatal error",
 			stopped: &broker.SubscriberError{Op: "router", Fatal: true, Err: fmt.Errorf("router stopped")},
 		},
