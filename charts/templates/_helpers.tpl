@@ -223,7 +223,7 @@ rbac.authorization.k8s.io
 {{- end }}
 
 {{/*
-Validate a projected token path. Takes (list <values key> <path>).
+Validate a projected token path. Takes (list <values key> <path> <root>).
 */}}
 {{- define "hyperfleet-adapter.validateTokenPath" -}}
 {{- $key := index . 0 -}}
@@ -238,7 +238,11 @@ Validate a projected token path. Takes (list <values key> <path>).
 {{- fail (printf "%s has a reserved projected-token filename" $key) -}}
 {{- end -}}
 {{- $tokenDir := $tokenPath | dir -}}
-{{- range list "/etc/adapter" "/etc/broker" "/var/run/secrets/kubernetes.io/serviceaccount" -}}
+{{- $reserved := list "/etc/adapter" "/etc/broker" "/var/run/secrets/kubernetes.io/serviceaccount" -}}
+{{- if include "hyperfleet-adapter.postgresCAEnabled" (index . 2) -}}
+{{- $reserved = append $reserved "/etc/hyperfleet/db-ca" -}}
+{{- end -}}
+{{- range $reserved -}}
 {{- if or (eq $tokenDir .) (hasPrefix (printf "%s/" .) $tokenDir) (hasPrefix (printf "%s/" (trimSuffix "/" $tokenDir)) .) -}}
 {{- fail (printf "%s must not be in, under or above %s, where the pod mounts other files" $key .) -}}
 {{- end -}}
@@ -261,11 +265,11 @@ Validate required values that must not remain as placeholders.
 {{- fail "image.tag must be set (e.g. --set image.tag=abc1234)" -}}
 {{- end -}}
 {{- if .Values.adapterConfig.hyperfleetApi.auth.enabled -}}
-{{- include "hyperfleet-adapter.validateTokenPath" (list "adapterConfig.hyperfleetApi.auth.tokenPath" .Values.adapterConfig.hyperfleetApi.auth.tokenPath) -}}
+{{- include "hyperfleet-adapter.validateTokenPath" (list "adapterConfig.hyperfleetApi.auth.tokenPath" .Values.adapterConfig.hyperfleetApi.auth.tokenPath .) -}}
 {{- end -}}
 {{- if .Values.adapterConfig.desireStore.auth.enabled -}}
 {{- $tokenPath := .Values.adapterConfig.desireStore.auth.tokenPath -}}
-{{- include "hyperfleet-adapter.validateTokenPath" (list "adapterConfig.desireStore.auth.tokenPath" $tokenPath) -}}
+{{- include "hyperfleet-adapter.validateTokenPath" (list "adapterConfig.desireStore.auth.tokenPath" $tokenPath .) -}}
 {{- if and .Values.adapterConfig.hyperfleetApi.auth.enabled (eq ($tokenPath | dir) (.Values.adapterConfig.hyperfleetApi.auth.tokenPath | dir)) -}}
 {{- fail "adapterConfig.desireStore.auth.tokenPath and adapterConfig.hyperfleetApi.auth.tokenPath must be in different directories" -}}
 {{- end -}}
@@ -334,7 +338,7 @@ Determine the broker type.
 broker.type must be set explicitly — inference from sub-keys is not supported.
 */}}
 {{- define "hyperfleet-adapter.brokerType" -}}
-{{- required "broker.type must be set to one of: googlepubsub, rabbitmq" .Values.broker.type -}}
+{{- required "broker.type must be set to one of: googlepubsub, rabbitmq, postgres" .Values.broker.type -}}
 {{- end }}
 
 {{/*
@@ -399,6 +403,39 @@ Validate that required fields are set for the resolved broker type.
     {{- fail "broker.rabbitmq.exchange is required when broker type is rabbitmq" -}}
   {{- end -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when the PostgreSQL broker verifies the server with a CA bundle.
+*/}}
+{{- define "hyperfleet-adapter.postgresCAEnabled" -}}
+{{- if and (eq (include "hyperfleet-adapter.brokerType" .) "postgres") (eq (.Values.broker.postgres.sslmode | toString) "verify-full") -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Fail when broker.type is postgres and the connection Secret name is blank.
+Runs from the Deployment so it also covers a raw broker.yaml or an existing ConfigMap.
+*/}}
+{{- define "hyperfleet-adapter.validatePostgres" -}}
+{{- if and (eq (include "hyperfleet-adapter.brokerType" .) "postgres") (not (trim (toString .Values.broker.postgres.secretName))) -}}
+  {{- fail "broker.postgres.secretName must be set when broker.type is postgres" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+PostgreSQL connection env vars read by the broker library, taken from the connection Secret.
+*/}}
+{{- define "hyperfleet-adapter.postgresEnv" -}}
+{{- $secret := .Values.broker.postgres.secretName | quote -}}
+{{- range $env, $key := dict "BROKER_POSTGRES_HOST" "db.host" "BROKER_POSTGRES_PORT" "db.port" "BROKER_POSTGRES_DATABASE" "db.name" "BROKER_POSTGRES_USER" "db.user" "BROKER_POSTGRES_PASSWORD" "db.password" }}
+- name: {{ $env }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: {{ $key }}
+{{- end }}
 {{- end }}
 
 
