@@ -13,7 +13,7 @@ require (
 	github.com/mitchellh/copystructure v1.2.0
 	github.com/openshift-hyperfleet/hyperfleet-applier v0.1.0-rc1.0.20261119192537-155664cf7969
 	github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20260805201321-4ebbef72d0d2
-	github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.2.2
+	github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.3.0
 	github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3

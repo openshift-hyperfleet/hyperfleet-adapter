@@ -285,8 +285,8 @@ github.com/openshift-hyperfleet/hyperfleet-applier v0.1.0-rc1.0.20261119192537-1
 github.com/openshift-hyperfleet/hyperfleet-applier v0.1.0-rc1.0.20261119192537-155664cf7969/go.mod h1:TR83AMQM/YFiJSitEWVfGsVvRpQLlt4GPSBcjzBCvog=
 github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20260805201321-4ebbef72d0d2 h1:c5qyV3DjaBOMaxa/Aq2Ch3i4fh3kAXh2bo4z+EJq+Fs=
 github.com/openshift-hyperfleet/hyperfleet-broker v1.1.2-0.20260805201321-4ebbef72d0d2/go.mod h1:KKePw5NRbxNxdUK9KL4Cnhi9YI9TnKJUEkdaggyDRA4=
-github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.2.2 h1:y8WSBI8V4h00Vm+LItG5SaKeTDrKTkt+QMQChz7rSbY=
-github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.2.2/go.mod h1:W3GBdGSDv7qKv02b1EGid7bBpkrh6w0sB9C2OqAnIZI=
+github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.3.0 h1:H2hkBlVae6zU4rS+ejARNXZGQcYx4/bYwGvNcm7MUR4=
+github.com/openshift-hyperfleet/hyperfleet-desire-store-spec v0.3.0/go.mod h1:2oUN6TFd4JNeQPu/qDB9b2wNSWGLWcP9XMFIXWLXCG4=
 github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029 h1:c3GdD3EUdR9lRjNot+aBIxVbAXbOSTtiQpWVTHnFHaU=
 github.com/openshift-hyperfleet/hyperfleet-logger v0.0.0-20260811173525-c9f9e282d029/go.mod h1:5Nh2IMS2MouehZ4UiRXFMjhuwdys2DX26J4vArmXe6Y=
 github.com/pelletier/go-toml/v2 v2.4.2 h1:M2fKKbmyvI+hGId/D0W64qDBMVhJnNR10O5gIbMc//Q=
